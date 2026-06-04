@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>班級遊戲大評選！誰的遊戲最好玩？</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js for beautiful analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body {
+            font-family: 'PingFang TC', 'Heiti TC', 'Microsoft JhengHei', sans-serif;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 min-h-screen text-slate-800 relative">
+
+    <!-- 精美自訂通知系統 (代替原本的 alert) -->
+    <div id="custom-toast" class="fixed top-5 right-5 z-50 transform translate-y-[-100px] opacity-0 pointer-events-none transition-all duration-300 px-5 py-3 rounded-xl shadow-lg flex items-center gap-3">
+        <i id="toast-icon" class="fa-solid text-white text-base"></i>
+        <span id="toast-message" class="text-sm font-bold text-white"></span>
+    </div>
+
+    <!-- 精美自訂確認視窗 (代替原本的 confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full mx-4 shadow-xl transform scale-95 transition-all duration-300">
+            <h3 class="text-lg font-bold text-slate-800 flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-rose-500"></i>
+                確認執行操作
+            </h3>
+            <p id="confirm-modal-text" class="text-slate-600 text-sm mt-3"></p>
+            <div class="flex justify-end gap-3 mt-6">
+                <button id="confirm-cancel" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-bold rounded-xl transition-all">取消</button>
+                <button id="confirm-ok" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold rounded-xl transition-all">確認執行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 📝 自動彈出問卷調查視窗 (投滿兩票時自動跳出) -->
+    <div id="survey-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm hidden opacity-0 transition-all duration-300">
+        <div class="bg-white rounded-2xl p-6 max-w-md w-full mx-4 shadow-xl transform scale-95 transition-all duration-300 relative">
+            <div class="text-center mb-4">
+                <span class="text-4xl">📝</span>
+                <h3 class="text-xl font-bold text-slate-800 mt-2">太棒了！已投滿兩票</h3>
+                <p class="text-slate-500 text-xs mt-1">恭喜您完成體驗與投票！請協助填寫您的真實資料，以便老師進行統計核對與發信通知唷！</p>
+            </div>
+            <form id="survey-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">姓名 <span class="text-rose-500">*</span></label>
+                    <input type="text" id="survey-name" required placeholder="請輸入您的真實姓名" class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">班級 <span class="text-rose-500">*</span></label>
+                        <select id="survey-class" required class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm bg-white">
+                            <option value="" disabled selected>-- 請選擇 --</option>
+                            <option value="四義">四義</option>
+                            <option value="四愛">四愛</option>
+                            <option value="四忠">四忠</option>
+                            <option value="四信">四信</option>
+                            <option value="外校人士">外校人士</option>
+                            <option value="其他">其他</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">座號 <span class="text-rose-500">*</span></label>
+                        <input type="number" id="survey-seat" required min="1" max="50" placeholder="座號 (外校填99)" class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">遊玩心得/悄悄話 (選填)</label>
+                    <textarea id="survey-comment" rows="2" placeholder="寫下你想對參賽同學或老師說的話..." class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm"></textarea>
+                </div>
+                <button type="submit" class="w-full bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-bold py-3 px-4 rounded-xl shadow-md transition-all">
+                    送出資料，完成活動！
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-gradient-to-r from-indigo-600 to-purple-600 text-white py-12 px-4 shadow-lg text-center relative overflow-hidden">
+        <div class="absolute inset-0 bg-[url('https://images.unsplash.com/photo-1511512578047-dfb367046420?auto=format&fit=crop&q=80')] opacity-10 bg-cover bg-center"></div>
+        <div class="relative z-10 max-w-4xl mx-auto space-y-3">
+            <div class="flex flex-wrap gap-2 justify-center">
+                <span class="bg-yellow-400 text-slate-900 px-3 py-1 rounded-full text-sm font-semibold tracking-wide uppercase shadow-sm">
+                    跨班級成果發表會
+                </span>
+                <span class="bg-emerald-500 text-white px-3 py-1 rounded-full text-sm font-semibold tracking-wide shadow-sm flex items-center gap-1">
+                    <i class="fa-solid fa-earth-americas"></i> 免登入開放中
+                </span>
+            </div>
+            <h1 class="text-3xl md:text-5xl font-black mt-4 mb-2 tracking-tight">🎮 誰的遊戲最好玩？</h1>
+            <p class="text-indigo-100 text-base md:text-lg max-w-2xl mx-auto mt-2" id="header-desc">
+                同學們，請點選下方的班級分頁，體驗各班精心製作的網頁遊戲。<br>
+                <span class="text-yellow-300 font-bold underline">您可以在每個班級各自投下最多兩種類型的票，累計投滿 2 票會自動彈出問卷喔！</span>
+            </p>
+            <!-- 🌍 免登入及外校友善宣傳 banner -->
+            <div class="bg-indigo-900/40 backdrop-blur-sm border border-indigo-400/20 text-indigo-200 text-xs max-w-lg mx-auto py-2 px-4 rounded-xl flex items-center gap-2 justify-center">
+                <i class="fa-solid fa-circle-info text-yellow-300"></i>
+                <span>外校或非 Google 信箱的訪客也能免登入直接進入新視窗遊玩喔！</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Class Selector Tabs -->
+    <div class="max-w-6xl mx-auto px-4 mt-8">
+        <div class="bg-white p-2 rounded-2xl shadow-sm border border-slate-100 flex flex-wrap gap-2 justify-center md:justify-start">
+            <button onclick="switchClass('all')" id="tab-all" class="class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-100">
+                <i class="fa-solid fa-globe"></i> 全校總覽
+            </button>
+            <button onclick="switchClass('四義')" id="tab-tab-四義" class="class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-slate-100 text-slate-600 hover:bg-slate-200">
+                ⭐ 四義作品
+            </button>
+            <button onclick="switchClass('四愛')" id="tab-tab-四愛" class="class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-slate-100 text-slate-600 hover:bg-slate-200">
+                ❤️ 四愛作品
+            </button>
+            <button onclick="switchClass('四忠')" id="tab-tab-四忠" class="class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-slate-100 text-slate-600 hover:bg-slate-200">
+                ⚡ 四忠作品
+            </button>
+            <button onclick="switchClass('四信')" id="tab-tab-四信" class="class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-slate-100 text-slate-600 hover:bg-slate-200">
+                🍀 四信作品
+            </button>
+        </div>
+    </div>
+
+    <main class="max-w-6xl mx-auto px-4 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Left 2 Cols: Game List -->
+            <div id="game-list-container" class="lg:col-span-2 space-y-6">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-6">
+                        <h2 class="text-xl font-bold flex items-center gap-2 text-slate-800">
+                            <i class="fa-solid fa-gamepad text-indigo-500"></i>
+                            <span id="list-title">全校作品清單</span> (<span id="game-count">0</span>)
+                        </h2>
+                        <span class="text-sm text-slate-500">提示：點擊按鈕直接開啟新視窗遊玩</span>
+                    </div>
+
+                    <!-- Search -->
+                    <div class="relative mb-6">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                        <input type="text" id="search-input" placeholder="搜尋特定學生姓名或關鍵字..." class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition-all text-sm">
+                    </div>
+
+                    <!-- Table -->
+                    <div class="overflow-hidden rounded-xl border border-slate-100">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-xs font-semibold uppercase tracking-wider border-b border-slate-100">
+                                    <th class="py-3 px-4">原始座號/備註</th>
+                                    <th class="py-3 px-4">隸屬班級</th>
+                                    <th class="py-3 px-4">作者姓名</th>
+                                    <th class="py-3 px-4 text-right">動作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="game-list-tbody" class="divide-y divide-slate-100 text-sm">
+                                <!-- Dynamic Render -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right 1 Col: Voting Panel -->
+            <div class="space-y-6" id="voting-sidebar">
+                <div class="bg-white rounded-2xl p-6 shadow-sm border border-slate-100 sticky top-6">
+                    <div id="normal-vote-ui" class="space-y-6">
+                        
+                        <!-- 🏆 Best Game Vote Section -->
+                        <div class="border-b border-slate-100 pb-5">
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-base font-extrabold flex items-center gap-1.5 text-indigo-800">
+                                    🏆 評選：最棒的遊戲
+                                </h3>
+                                <span id="badge-best" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 animate-pulse">
+                                    未投
+                                </span>
+                            </div>
+                            <!-- Status -->
+                            <div class="bg-indigo-50 text-indigo-700 text-[11px] rounded-lg p-2.5 mb-3 font-semibold flex justify-between">
+                                <span>已投票數：<span id="voted-best-count">0</span> / 1 票</span>
+                                <span id="voted-best-status">剩餘 1 票</span>
+                            </div>
+                            <div id="vote-best-form-container">
+                                <select id="vote-best-select" class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs bg-white mb-2">
+                                    <option value="" disabled selected>-- 選擇最棒的作品 --</option>
+                                </select>
+                                <button id="submit-best-btn" class="w-full bg-gradient-to-r from-indigo-600 to-indigo-700 hover:from-indigo-700 hover:to-indigo-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-crown text-yellow-300"></i> 投給最棒的遊戲
+                                </button>
+                            </div>
+                            <div id="vote-best-success-msg" class="hidden text-center py-2 bg-emerald-50 border border-emerald-100 rounded-xl">
+                                <span class="text-xs font-bold text-emerald-800"><i class="fa-solid fa-circle-check"></i> 本班最棒遊戲已完成投票！</span>
+                                <button id="revote-best-btn" class="block mx-auto mt-1 text-[10px] text-indigo-600 hover:underline">重新投票</button>
+                            </div>
+                        </div>
+
+                        <!-- 🔥 Most Difficult Game Vote Section -->
+                        <div>
+                            <div class="flex items-center justify-between mb-3">
+                                <h3 class="text-base font-extrabold flex items-center gap-1.5 text-rose-800">
+                                    🔥 評選：最難玩的遊戲
+                                </h3>
+                                <span id="badge-difficult" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200">
+                                    未投
+                                </span>
+                            </div>
+                            <!-- Status -->
+                            <div class="bg-rose-50 text-rose-700 text-[11px] rounded-lg p-2.5 mb-3 font-semibold flex justify-between">
+                                <span>已投票數：<span id="voted-diff-count">0</span> / 2 票</span>
+                                <span id="voted-diff-status">剩餘 2 票</span>
+                            </div>
+                            <div id="vote-diff-form-container">
+                                <select id="vote-diff-select" class="w-full p-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500 text-xs bg-white mb-2">
+                                    <option value="" disabled selected>-- 選擇最難的作品 --</option>
+                                </select>
+                                <button id="submit-diff-btn" class="w-full bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white text-xs font-bold py-2.5 px-4 rounded-xl shadow-md transition-all flex items-center justify-center gap-1.5">
+                                    <i class="fa-solid fa-fire text-amber-300"></i> 投給最難玩的遊戲
+                                </button>
+                            </div>
+                            <div id="vote-diff-success-msg" class="hidden text-center py-2 bg-rose-50/70 border border-rose-100 rounded-xl">
+                                <span class="text-xs font-bold text-rose-800"><i class="fa-solid fa-circle-check"></i> 本班最難玩已投滿兩票！</span>
+                                <button id="revote-diff-btn" class="block mx-auto mt-1 text-[10px] text-rose-600 hover:underline">重新投票 (清除此班紀錄)</button>
+                            </div>
+                        </div>
+
+                        <!-- Note Warnings -->
+                        <div id="vote-disabled-notice" class="hidden text-center py-4 bg-slate-50 border border-slate-200 rounded-xl p-4">
+                            <p class="text-sm font-bold text-slate-600">💡 投票提示</p>
+                            <p class="text-slate-500 text-xs mt-2">請在上方切換至特定班級（如：四義、四愛）的分頁，即可開始對該班作品進行投票唷！</p>
+                        </div>
+
+                        <div class="pt-4 border-t border-slate-100">
+                            <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">投票與問卷連動規則</h4>
+                            <ul class="text-xs text-slate-500 space-y-1.5 list-disc pl-4 text-left">
+                                <li>🏆 <strong>每個班級限投 1 票最佳遊戲</strong>。</li>
+                                <li>🔥 <strong>每個班級可投 2 票最難玩遊戲</strong> (不可重複投給同作品)。</li>
+                                <li class="text-rose-600 font-bold">當累計在系統中投滿 2 票時，將自動彈出問卷！填答後自動發送通知給老師！</li>
+                            </ul>
+                        </div>
+                    </div>
+
+                    <!-- 🔒 Viewer Mode Only UI -->
+                    <div id="viewer-mode-ui" class="hidden text-center py-8">
+                        <div class="w-14 h-14 bg-amber-50 text-amber-500 rounded-full flex items-center justify-center mx-auto text-xl mb-3 border border-amber-100">
+                            <i class="fa-solid fa-lock"></i>
+                        </div>
+                        <h3 class="text-sm font-bold text-slate-700">訪客瀏覽模式</h3>
+                        <p class="text-slate-400 text-xs mt-2 leading-relaxed px-2">
+                            目前頁面處於「唯讀狀態」，僅開放點選左側按鈕體驗學生的網頁遊戲，不開放進行投票。
+                        </p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Statistics & Charts -->
+        <div id="statistics-section" class="mt-12 bg-white rounded-2xl p-6 md:p-8 shadow-sm border border-slate-100">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+                <div>
+                    <h2 class="text-2xl font-black text-slate-800 flex items-center gap-2">
+                        <i class="fa-solid fa-chart-pie text-rose-500"></i>
+                        📊 得票排行與開票統計
+                    </h2>
+                    <p class="text-sm text-slate-500 mt-1">排行榜與統計圖表會根據您上方點選的班級分頁自動連動呈現。</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <!-- 📥 問卷匯出功能 (專為老師設計) -->
+                    <button id="export-surveys-btn" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-600 text-xs font-bold py-2 px-4 rounded-xl border border-emerald-100 transition-all flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-file-excel"></i> 匯出問卷紀錄 (Excel/CSV) <span id="survey-badge" class="bg-emerald-600 text-white rounded-full px-1.5 py-0.5 text-[10px]">0</span>
+                    </button>
+                    <button id="reset-votes-btn" class="bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold py-2 px-4 rounded-xl border border-rose-100 transition-all flex items-center gap-2 shadow-sm">
+                        <i class="fa-solid fa-trash-can"></i> 清空全校所有票數與問卷
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Table View -->
+                <div class="space-y-4">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-slate-600 uppercase tracking-wider" id="stat-title">當前統計榜單</h3>
+                        <span class="text-xs text-indigo-600 font-semibold bg-indigo-50 px-2 py-1 rounded" id="stat-scope-badge">全校範圍</span>
+                    </div>
+                    <div class="overflow-hidden rounded-xl border border-slate-100">
+                        <table class="w-full text-left border-collapse text-sm">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-xs font-semibold">
+                                    <th class="py-3 px-4">原始座號/姓名</th>
+                                    <th class="py-3 px-4">隸屬班級</th>
+                                    <th class="py-3 px-4 text-center">🏆 最佳票數</th>
+                                    <th class="py-3 px-4 text-center">🔥 最難玩票數</th>
+                                </tr>
+                            </thead>
+                            <tbody id="stat-table-body" class="divide-y divide-slate-100">
+                                <!-- Dynamic Render -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Chart View -->
+                <div class="flex flex-col items-center justify-center p-4 bg-slate-50 rounded-xl border border-slate-100 min-h-[300px]">
+                    <div class="w-full max-w-[450px]">
+                        <canvas id="voteChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <footer class="text-center py-12 text-slate-400 text-xs mt-12 border-t border-slate-200">
+        <p>班級匿名投票與問卷統計系統 © 2026</p>
+    </footer>
+
+    <!-- JavaScript logic -->
+    <script>
+        // =========================================================================
+        // ⚙️ 系統郵件通知設定區 (免伺服器，自動發信至您的電子信箱)
+        // =========================================================================
+        // 1. 請前往 https://web3forms.com 輸入您的常用信箱，免費獲取一組「Access Key」。
+        // 2. 將獲得的 Access Key 填入下方引號中。
+        // 3. 當學生填寫問卷時，系統便會自動將問卷內容寄到您的信箱囉！
+        const WEB3FORMS_ACCESS_KEY = "YOUR_ACCESS_KEY_HERE"; // 貼上您的金鑰（選填，不填則使用本機儲存與匯出）
+
+        // 檢查網址參數是否含有 ?mode=viewer
+        const urlParams = new URLSearchParams(window.location.search);
+        const isViewerMode = urlParams.get('mode') === 'viewer';
+
+        // 📢 全校學生資料資料庫
+        const studentsData = [
+            // --- 四義班級 ---
+            { id: 5, classNo: "四義 4號", classGroup: "四義", name: "黃群岳", url: "https://sites.google.com/d/1vTXUFtXrd1GfS43thZN9cHxis-EW91zJ/p/17tEhDj3F3K9Z0F4Szs37rV5UPURFKtKD/edit" }, // 🔄 已正名為 黃群岳，並改為 4號
+            { id: 6, classNo: "四義 21號", classGroup: "四義", name: "黃珮宸", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/hgf/首頁" },
+            { id: 7, classNo: "四義 15號", classGroup: "四義", name: "周歆穎", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/40615/首頁" },
+            { id: 8, classNo: "四義 6號", classGroup: "四義", name: "林立宸", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/lumi/首頁" },
+            { id: 23, classNo: "四義 16號", classGroup: "四義", name: "詹艾霏", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/ivy-1/首頁" },
+            { id: 24, classNo: "四義 11號", classGroup: "四義", name: "彭敬桓", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/herman/首頁" }, // 🔄 已修正為 11號
+            { id: 25, classNo: "四義 12號", classGroup: "四義", name: "俞向恩", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/shawn/首頁" },
+            { id: 26, classNo: "四義 10號", classGroup: "四義", name: "張星瑞", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/kory/首頁" },
+            { id: 27, classNo: "四義 1號", classGroup: "四義", name: "賴宥佑", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/hhh/首頁" },
+            { id: 28, classNo: "四義 22號", classGroup: "四義", name: "戴溰玹", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/yvonne/首頁" },
+            { id: 29, classNo: "四義 23號", classGroup: "四義", name: "蕭子喬", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/joyce/首頁" },
+            { id: 30, classNo: "四義 18號", classGroup: "四義", name: "周品辰", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/duh/" },
+            { id: 31, classNo: "四義 8號", classGroup: "四義", name: "鄧翔鴻", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/jmghhfg/首頁" },
+            { id: 32, classNo: "四義 13號", classGroup: "四義", name: "謝凱丞", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/wws/首頁" },
+            { id: 33, classNo: "四義 19號", classGroup: "四義", name: "闕衣姍", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/aaa/首頁" },
+            { id: 41, classNo: "四義 17號", classGroup: "四義", name: "侯鈺筠", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/lucy/" },
+            { id: 42, classNo: "四義 26號", classGroup: "四義", name: "蔡霈筠", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/406--26/首頁" },
+            { id: 43, classNo: "四義 9號", classGroup: "四義", name: "黃梓喬", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/joe/首頁" },
+
+            // --- 四愛班級 ---
+            { id: 16, classNo: "四愛 1號", classGroup: "四愛", name: "邱梓凱", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/hbfbxbbbcbdhdgdgdgdggdgdgdgdgd/首頁" }, // 🔄 四愛 1號已正名為 邱梓凱
+            { id: 17, classNo: "四愛 2號", classGroup: "四愛", name: "吳彥侖", url: "https://sites.google.com/d/1ndOP6ScJr08V05uY0o0jfDtLJf0cfs6l/p/1nTTBlsrY53OFnSqd1x_xKW7NmnVT8PRX/edit" },
+            { id: 3, classNo: "四愛 3號", classGroup: "四愛", name: "方梓烜", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/fff/首頁" }, // 🔄 已成功將 方梓烜 移至四愛，3號
+            { id: 18, classNo: "四愛 22號", classGroup: "四愛", name: "邱品倩", url: "https://sites.google.com/d/1vPZxT_zdNy8oR9v9MOE7D7un4DUR-jvS/p/1X-eJmMnTiwz-6Yq8r1jnFiZlhWAM6KqA/edit" },
+            { id: 19, classNo: "四愛 15號", classGroup: "四愛", name: "古千耘", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/apple" },
+            { id: 20, classNo: "四愛 16號", classGroup: "四愛", name: "黃宇嬿", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/happy/首頁" },
+            { id: 21, classNo: "四愛 17號", classGroup: "四愛", name: "徐雨樂", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/4417/首頁" },
+            { id: 22, classNo: "四愛 23號", classGroup: "四愛", name: "盧愷昕", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/4423/首頁" },
+            { id: 40, classNo: "四愛 11號", classGroup: "四愛", name: "陳廷碩", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/ddd/首頁" },
+
+            // --- 四忠班級 ---
+            { id: 9, classNo: "四忠 13號", classGroup: "四忠", name: "吳定謙", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/james/首頁" },
+            { id: 10, classNo: "四忠 11號", classGroup: "四忠", name: "翁澤承", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/test/首頁" },
+            { id: 34, classNo: "四忠 6號", classGroup: "四忠", name: "李諺勳", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/steven/首頁" },
+            { id: 35, classNo: "四忠 12號", classGroup: "四忠", name: "林睦恩", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/1234" },
+
+            // --- 四信班級 ---
+            { id: 11, classNo: "四信 5號", classGroup: "四信", name: "廖又禾", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/leo--liao--x9460730472580800/首頁" },
+            { id: 12, classNo: "四信 24號", classGroup: "四信", name: "彭唯甄", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/nala/首頁" },
+            { id: 13, classNo: "四信 9號", classGroup: "四信", name: "林秉諺", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/dadjcmg/首頁" },
+            { id: 14, classNo: "四信 18號", classGroup: "四信", name: "曾昭晴", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/eva/首頁" },
+            { id: 15, classNo: "四信 26號", classGroup: "四信", name: "陳宇莘", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/chin/首頁" },
+            { id: 36, classNo: "四信 8號", classGroup: "四信", name: "曾峻毅", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/wdjasj-/首頁" },
+            { id: 37, classNo: "四信 3號", classGroup: "四信", name: "陳宥凱", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/hhbud/首頁" },
+            { id: 38, classNo: "四信 4號", classGroup: "四信", name: "張芢輔", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/ooo/首頁" },
+            { id: 39, classNo: "四信 1號", classGroup: "四信", name: "歐睿杰", url: "https://sites.google.com/ms.ttps.tyc.edu.tw/pppp/首頁" }
+        ];
+
+        let currentClassFilter = 'all';
+        
+        // 雙軌投票儲存
+        let votesBest = JSON.parse(localStorage.getItem('game_votes_best')) || {};
+        let votesDifficult = JSON.parse(localStorage.getItem('game_votes_diff')) || {};
+
+        // 個人各班級投票紀錄
+        let userVotedBest = JSON.parse(localStorage.getItem('user_voted_best')) || {'四義':[], '四愛':[], '四忠':[], '四信':[]};
+        let userVotedDiff = JSON.parse(localStorage.getItem('user_voted_diff')) || {'四義':[], '四愛':[], '四忠':[], '四信':[]};
+        
+        // 問卷儲存
+        let surveyResults = JSON.parse(localStorage.getItem('game_survey_results')) || [];
+        let chartInstance = null;
+
+        // DOM Elements
+        const gameListTbody = document.getElementById('game-list-tbody');
+        const searchInput = document.getElementById('search-input');
+        const gameCountSpan = document.getElementById('game-count');
+        const listTitle = document.getElementById('list-title');
+
+        // Best elements
+        const voteBestSelect = document.getElementById('vote-best-select');
+        const submitBestBtn = document.getElementById('submit-best-btn');
+        const voteBestFormContainer = document.getElementById('vote-best-form-container');
+        const voteBestSuccessMsg = document.getElementById('vote-best-success-msg');
+        const badgeBest = document.getElementById('badge-best');
+        const votedBestCountSpan = document.getElementById('voted-best-count');
+        const votedBestStatus = document.getElementById('voted-best-status');
+        const revoteBestBtn = document.getElementById('revote-best-btn');
+
+        // Difficult elements
+        const voteDiffSelect = document.getElementById('vote-diff-select');
+        const submitDiffBtn = document.getElementById('submit-diff-btn');
+        const voteDiffFormContainer = document.getElementById('vote-diff-form-container');
+        const voteDiffSuccessMsg = document.getElementById('vote-diff-success-msg');
+        const badgeDifficult = document.getElementById('badge-difficult');
+        const votedDiffCountSpan = document.getElementById('voted-diff-count');
+        const votedDiffStatus = document.getElementById('voted-diff-status');
+        const revoteDiffBtn = document.getElementById('revote-diff-btn');
+
+        const voteDisabledNotice = document.getElementById('vote-disabled-notice');
+        const resetVotesBtn = document.getElementById('reset-votes-btn');
+        const statTableBody = document.getElementById('stat-table-body');
+        const statTitle = document.getElementById('stat-title');
+        const statScopeBadge = document.getElementById('stat-scope-badge');
+        const surveyBadge = document.getElementById('survey-badge');
+
+        // 彈出通知 & Modal 控制
+        function showToast(message, type = 'info') {
+            const toast = document.getElementById('custom-toast');
+            const icon = document.getElementById('toast-icon');
+            const msgSpan = document.getElementById('toast-message');
+            msgSpan.textContent = message;
+            
+            if (type === 'success') {
+                toast.className = "fixed top-5 right-5 z-50 transform translate-y-0 opacity-100 transition-all duration-300 bg-emerald-600 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3";
+                icon.className = "fa-solid fa-circle-check text-white";
+            } else if (type === 'error') {
+                toast.className = "fixed top-5 right-5 z-50 transform translate-y-0 opacity-100 transition-all duration-300 bg-rose-600 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3";
+                icon.className = "fa-solid fa-triangle-exclamation text-white";
+            } else {
+                toast.className = "fixed top-5 right-5 z-50 transform translate-y-0 opacity-100 transition-all duration-300 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-lg flex items-center gap-3";
+                icon.className = "fa-solid fa-circle-info text-sky-400";
+            }
+            
+            setTimeout(() => {
+                toast.className = "fixed top-5 right-5 z-50 transform translate-y-[-100px] opacity-0 pointer-events-none transition-all duration-300 px-5 py-3 rounded-xl shadow-lg flex items-center gap-3";
+            }, 3000);
+        }
+
+        let onConfirmCallback = null;
+        function showConfirm(message, onConfirm) {
+            const modal = document.getElementById('confirm-modal');
+            const text = document.getElementById('confirm-modal-text');
+            text.textContent = message;
+            onConfirmCallback = onConfirm;
+            
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('opacity-100');
+                modal.querySelector('div').classList.remove('scale-95');
+            }, 50);
+        }
+
+        document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
+        document.getElementById('confirm-ok').addEventListener('click', () => {
+            if (onConfirmCallback) onConfirmCallback();
+            closeConfirm();
+        });
+
+        function closeConfirm() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('opacity-100');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        window.onload = function() {
+            sortStudentsData();
+
+            if (isViewerMode) {
+                document.getElementById('normal-vote-ui').classList.add('hidden');
+                document.getElementById('viewer-mode-ui').classList.remove('hidden');
+                document.getElementById('statistics-section').classList.add('hidden');
+                document.getElementById('game-list-container').className = "lg:col-span-2 space-y-6"; 
+                document.getElementById('header-desc').innerHTML = "歡迎光臨成果發表會！外校或非 Google 信箱訪客可直接點擊按鈕體驗學生的網頁遊戲。";
+            }
+
+            studentsData.forEach(s => { 
+                if (votesBest[s.id] === undefined) votesBest[s.id] = 0; 
+                if (votesDifficult[s.id] === undefined) votesDifficult[s.id] = 0; 
+            });
+            localStorage.setItem('game_votes_best', JSON.stringify(votesBest));
+            localStorage.setItem('game_votes_diff', JSON.stringify(votesDifficult));
+
+            renderUI();
+
+            searchInput.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase().trim();
+                const filtered = getFilteredData().filter(s => 
+                    s.name.toLowerCase().includes(term) || 
+                    s.classNo.toLowerCase().includes(term) ||
+                    s.classGroup.toLowerCase().includes(term)
+                );
+                renderGameList(filtered);
+            });
+
+            if (!isViewerMode) {
+                // Best Vote Event
+                submitBestBtn.addEventListener('click', () => {
+                    if (currentClassFilter === 'all') return;
+                    const selectedId = parseInt(voteBestSelect.value);
+                    if (!selectedId) { showToast('請選擇您想支持的最棒作品！', 'error'); return; }
+                    const votedList = userVotedBest[currentClassFilter] || [];
+                    if (votedList.length >= 1) { showToast('本班最佳遊戲您已投過囉！', 'error'); return; }
+
+                    votesBest[selectedId] = (votesBest[selectedId] || 0) + 1;
+                    localStorage.setItem('game_votes_best', JSON.stringify(votesBest));
+                    votedList.push(selectedId);
+                    userVotedBest[currentClassFilter] = votedList;
+                    localStorage.setItem('user_voted_best', JSON.stringify(userVotedBest));
+                    
+                    showToast('投下最佳遊戲成功！', 'success');
+                    renderUI();
+                    checkAndTriggerSurvey();
+                });
+
+                // Difficult Vote Event
+                submitDiffBtn.addEventListener('click', () => {
+                    if (currentClassFilter === 'all') return;
+                    const selectedId = parseInt(voteDiffSelect.value);
+                    if (!selectedId) { showToast('請選擇您想投的最難玩作品！', 'error'); return; }
+                    const votedList = userVotedDiff[currentClassFilter] || [];
+                    if (votedList.length >= 2) { showToast('本班最難玩遊戲已投滿 2 票囉！', 'error'); return; }
+                    if (votedList.includes(selectedId)) { showToast('同一個作品不能重複投最難玩喔！請選另一個！', 'error'); return; }
+
+                    votesDifficult[selectedId] = (votesDifficult[selectedId] || 0) + 1;
+                    localStorage.setItem('game_votes_diff', JSON.stringify(votesDifficult));
+                    votedList.push(selectedId);
+                    userVotedDiff[currentClassFilter] = votedList;
+                    localStorage.setItem('user_voted_diff', JSON.stringify(userVotedDiff));
+                    
+                    showToast('投下最難玩一票成功！', 'success');
+                    renderUI();
+                    checkAndTriggerSurvey();
+                });
+
+                // Clear/Revote Events
+                revoteBestBtn.addEventListener('click', () => {
+                    if (currentClassFilter === 'all') return;
+                    showConfirm('確定要清除此班的最佳遊戲投票，重選一次嗎？', () => {
+                        const votedList = userVotedBest[currentClassFilter] || [];
+                        if(votedList.length > 0) {
+                            const lastId = votedList[0];
+                            if(votesBest[lastId] > 0) votesBest[lastId]--;
+                            localStorage.setItem('game_votes_best', JSON.stringify(votesBest));
+                        }
+                        userVotedBest[currentClassFilter] = [];
+                        localStorage.setItem('user_voted_best', JSON.stringify(userVotedBest));
+                        showToast('已清除最佳投票，您可以重新投票囉！', 'info');
+                        renderUI();
+                    });
+                });
+
+                revoteDiffBtn.addEventListener('click', () => {
+                    if (currentClassFilter === 'all') return;
+                    showConfirm('確定要清除此班的最難玩遊戲投票，重選一次嗎？', () => {
+                        const votedList = userVotedDiff[currentClassFilter] || [];
+                        votedList.forEach(id => {
+                            if(votesDifficult[id] > 0) votesDifficult[id]--;
+                        });
+                        localStorage.setItem('game_votes_diff', JSON.stringify(votesDifficult));
+                        userVotedDiff[currentClassFilter] = [];
+                        localStorage.setItem('user_voted_diff', JSON.stringify(userVotedDiff));
+                        showToast('已清除最難玩投票，您可以重新投票囉！', 'info');
+                        renderUI();
+                    });
+                });
+
+                // Reset System Data
+                resetVotesBtn.addEventListener('click', () => {
+                    showConfirm('⚠️ 警告：這會清空全校所有投票、重置問卷且無法復原，確定要執行嗎？', () => {
+                        studentsData.forEach(s => { 
+                            votesBest[s.id] = 0; 
+                            votesDifficult[s.id] = 0; 
+                        });
+                        localStorage.setItem('game_votes_best', JSON.stringify(votesBest));
+                        localStorage.setItem('game_votes_diff', JSON.stringify(votesDifficult));
+                        
+                        userVotedBest = {'四義':[], '四愛':[], '四忠':[], '四信':[]};
+                        userVotedDiff = {'四義':[], '四愛':[], '四忠':[], '四信':[]};
+                        localStorage.setItem('user_voted_best', JSON.stringify(userVotedBest));
+                        localStorage.setItem('user_voted_diff', JSON.stringify(userVotedDiff));
+                        
+                        surveyResults = [];
+                        localStorage.setItem('game_survey_results', JSON.stringify([]));
+                        localStorage.removeItem('survey_completed_flag');
+
+                        showToast('全校得票與問卷統計已歸零重置！', 'success');
+                        renderUI();
+                    });
+                });
+
+                document.getElementById('survey-form').addEventListener('submit', function(e) {
+                    e.preventDefault();
+                    submitSurvey();
+                });
+
+                document.getElementById('export-surveys-btn').addEventListener('click', downloadSurveyCSV);
+            }
+        };
+
+        // 檢查累計投票數量
+        function checkAndTriggerSurvey() {
+            let totalVotes = 0;
+            for (let cls in userVotedBest) {
+                totalVotes += userVotedBest[cls].length;
+                totalVotes += userVotedDiff[cls].length;
+            }
+
+            const alreadySubmitted = localStorage.getItem('survey_completed_flag') === 'true';
+            if (totalVotes >= 2 && !alreadySubmitted) {
+                setTimeout(() => {
+                    openSurveyModal();
+                }, 800);
+            }
+        }
+
+        function openSurveyModal() {
+            const modal = document.getElementById('survey-modal');
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.add('opacity-100');
+                modal.querySelector('div').classList.remove('scale-95');
+            }, 50);
+        }
+
+        function closeSurveyModal() {
+            const modal = document.getElementById('survey-modal');
+            modal.classList.remove('opacity-100');
+            modal.querySelector('div').classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        // 提交問卷與自動發送信件
+        function submitSurvey() {
+            const nameVal = document.getElementById('survey-name').value.trim();
+            const classVal = document.getElementById('survey-class').value;
+            const seatVal = document.getElementById('survey-seat').value.trim();
+            const commentVal = document.getElementById('survey-comment').value.trim();
+
+            if (!nameVal || !classVal || !seatVal) {
+                showToast('請填寫必填欄位 (*)', 'error');
+                return;
+            }
+
+            const timeString = new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
+            const surveyData = {
+                name: nameVal,
+                class: classVal,
+                seat: seatVal,
+                comment: commentVal,
+                time: timeString
+            };
+
+            // 儲存至本機
+            surveyResults.push(surveyData);
+            localStorage.setItem('game_survey_results', JSON.stringify(surveyResults));
+            localStorage.setItem('survey_completed_flag', 'true');
+
+            // 📧 發信給老師 (如果配置了 Web3Forms Key)
+            if (WEB3FORMS_ACCESS_KEY && WEB3FORMS_ACCESS_KEY !== "YOUR_ACCESS_KEY_HERE") {
+                showToast('正在發送通知信給老師...', 'info');
+                
+                const formData = new FormData();
+                formData.append("access_key", WEB3FORMS_ACCESS_KEY);
+                formData.append("subject", `🎮 新投票問卷：${classVal} ${seatVal}號 ${nameVal}`);
+                formData.append("from_name", "班級網頁遊戲發表評選系統");
+                
+                const emailMessage = `
+                    您收到一筆新的投票者資料與心得！
+                    -------------------------------------
+                    姓名：${nameVal}
+                    班級：${classVal}
+                    座號：${seatVal}
+                    提交時間：${timeString}
+                    
+                    遊玩心得/悄悄話：
+                    ${commentVal || '無填寫'}
+                `;
+                formData.append("message", emailMessage);
+
+                fetch("https://api.web3forms.com/submit", {
+                    method: "POST",
+                    body: formData
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        showToast('問卷與電子郵件通知送出成功！', 'success');
+                    } else {
+                        showToast('問卷已存檔，但電子郵件通知發送失敗。', 'error');
+                    }
+                })
+                .catch(err => {
+                    console.error(err);
+                    showToast('網路問題，郵件發送失敗（問卷已成功儲存）。', 'error');
+                });
+            } else {
+                showToast('問卷送出成功！(本機已存檔)', 'success');
+            }
+
+            document.getElementById('survey-form').reset();
+            closeSurveyModal();
+            renderUI();
+        }
+
+        // 匯出問卷紀錄 (Excel/CSV)
+        function downloadSurveyCSV() {
+            const results = JSON.parse(localStorage.getItem('game_survey_results') || '[]');
+            if (results.length === 0) {
+                showToast('目前尚無任何問卷填寫紀錄！', 'error');
+                return;
+            }
+
+            let csvContent = "\ufeff填寫時間,姓名,班級,座號,遊玩心得與悄悄話\n";
+            results.forEach(item => {
+                const cleanComment = (item.comment || '').replace(/[,\"\n\r]/g, " ");
+                csvContent += `"${item.time}","${item.name}","${item.class}","${item.seat}","${cleanComment}"\n`;
+            });
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.setAttribute("href", url);
+            link.setAttribute("download", "班級遊戲成果發表：意見問卷統計結果.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('問卷 CSV 報表下載成功！可直接用 Excel 開啟。', 'success');
+        }
+
+        // 排序學生名單
+        function sortStudentsData() {
+            const classOrder = { '四義': 1, '四愛': 2, '四忠': 3, '四信': 4 };
+            function extractSeatNumber(classNo) {
+                const match = classNo.match(/\d+/);
+                return match ? parseInt(match[0], 10) : 999;
+            }
+            studentsData.sort((a, b) => {
+                const orderA = classOrder[a.classGroup] || 99;
+                const orderB = classOrder[b.classGroup] || 99;
+                if (orderA !== orderB) return orderA - orderB;
+                const seatA = extractSeatNumber(a.classNo);
+                const seatB = extractSeatNumber(b.classNo);
+                if (seatA !== seatB) return seatA - seatB;
+                return a.name.localeCompare(b.name, 'zh-Hant');
+            });
+        }
+
+        // 切換班級分頁
+        function switchClass(classGroup) {
+            currentClassFilter = classGroup;
+            document.querySelectorAll('.class-tab').forEach(tab => {
+                tab.className = "class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-slate-100 text-slate-600 hover:bg-slate-200";
+            });
+            const activeTab = document.getElementById(`tab-tab-${classGroup}`);
+            if (activeTab) {
+                activeTab.className = "class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-100";
+            } else if (classGroup === 'all') {
+                document.getElementById('tab-all').className = "class-tab px-6 py-3 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-indigo-600 text-white shadow-md shadow-indigo-100";
+            }
+            searchInput.value = '';
+            renderUI();
+        }
+
+        function getFilteredData() {
+            return currentClassFilter === 'all' ? studentsData : studentsData.filter(s => s.classGroup === currentClassFilter);
+        }
+
+        function renderUI() {
+            const currentData = getFilteredData();
+            listTitle.textContent = currentClassFilter === 'all' ? "全校作品清單" : `${currentClassFilter} 作品清單`;
+            renderGameList(currentData);
+            surveyBadge.textContent = surveyResults.length;
+
+            if (!isViewerMode) {
+                updateVotingPanel();
+                updateStatistics();
+            }
+        }
+
+        function renderGameList(data) {
+            gameCountSpan.textContent = data.length;
+            gameListTbody.innerHTML = '';
+            if (data.length === 0) {
+                gameListTbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">目前沒有符合搜尋的作品</td></tr>`;
+                return;
+            }
+            data.forEach((student) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="py-4 px-4 font-medium text-slate-600">${student.classNo}</td>
+                    <td class="py-4 px-4"><span class="inline-block px-2.5 py-1 text-xs font-semibold rounded-full bg-slate-100 text-slate-600">${student.classGroup}</span></td>
+                    <td class="py-4 px-4 font-bold text-slate-800">${student.name}</td>
+                    <td class="py-4 px-4 text-right">
+                        <a href="${student.url}" target="_blank" class="inline-flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 font-bold py-2 px-4 rounded-xl text-xs transition-all">
+                            <i class="fa-solid fa-gamepad"></i> 體驗遊戲
+                        </a>
+                    </td>
+                `;
+                gameListTbody.appendChild(tr);
+            });
+        }
+
+        function updateVotingPanel() {
+            if (currentClassFilter === 'all') {
+                voteBestFormContainer.classList.add('hidden');
+                voteDiffFormContainer.classList.add('hidden');
+                voteDisabledNotice.classList.remove('hidden');
+                voteBestSuccessMsg.classList.add('hidden');
+                voteDiffSuccessMsg.classList.add('hidden');
+                
+                badgeBest.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200";
+                badgeBest.textContent = "未投";
+                badgeDifficult.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 border border-slate-200";
+                badgeDifficult.textContent = "未投";
+                
+                votedBestCountSpan.textContent = "0";
+                votedDiffCountSpan.textContent = "0";
+                return;
+            }
+            
+            voteDisabledNotice.classList.add('hidden');
+            
+            // 1. 🏆 Best Game Vote Panel state
+            const votedBestList = userVotedBest[currentClassFilter] || [];
+            votedBestCountSpan.textContent = votedBestList.length;
+            if (votedBestList.length === 0) {
+                badgeBest.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 animate-pulse";
+                badgeBest.textContent = "未投";
+                votedBestStatus.textContent = "剩餘 1 票";
+                voteBestFormContainer.classList.remove('hidden');
+                voteBestSuccessMsg.classList.add('hidden');
+                renderVoteBestOptions();
+            } else {
+                badgeBest.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+                badgeBest.textContent = "已投";
+                votedBestStatus.textContent = "本班投票已滿";
+                voteBestFormContainer.classList.add('hidden');
+                voteBestSuccessMsg.classList.remove('hidden');
+            }
+
+            // 2. 🔥 Difficult Game Vote Panel state
+            const votedDiffList = userVotedDiff[currentClassFilter] || [];
+            votedDiffCountSpan.textContent = votedDiffList.length;
+            if (votedDiffList.length < 2) {
+                badgeDifficult.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200 animate-pulse";
+                badgeDifficult.textContent = votedDiffList.length === 1 ? "已投 1 票" : "未投";
+                votedDiffStatus.textContent = `剩餘 ${2 - votedDiffList.length} 票`;
+                voteDiffFormContainer.classList.remove('hidden');
+                voteDiffSuccessMsg.classList.add('hidden');
+                renderVoteDiffOptions(votedDiffList);
+            } else {
+                badgeDifficult.className = "text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200";
+                badgeDifficult.textContent = "已投滿";
+                votedDiffStatus.textContent = "本班投票已滿";
+                voteDiffFormContainer.classList.add('hidden');
+                voteDiffSuccessMsg.classList.remove('hidden');
+            }
+        }
+
+        function renderVoteBestOptions() {
+            voteBestSelect.innerHTML = '<option value="" disabled selected>-- 選擇最棒的作品 --</option>';
+            studentsData.filter(s => s.classGroup === currentClassFilter).forEach((student) => {
+                const opt = document.createElement('option');
+                opt.value = student.id;
+                opt.textContent = `${student.classNo} ${student.name} 的遊戲`;
+                voteBestSelect.appendChild(opt);
+            });
+        }
+
+        function renderVoteDiffOptions(votedList) {
+            voteDiffSelect.innerHTML = '<option value="" disabled selected>-- 選擇最難的作品 --</option>';
+            studentsData.filter(s => s.classGroup === currentClassFilter).forEach((student) => {
+                if (!votedList.includes(student.id)) {
+                    const opt = document.createElement('option');
+                    opt.value = student.id;
+                    opt.textContent = `${student.classNo} ${student.name} 的遊戲`;
+                    voteDiffSelect.appendChild(opt);
+                }
+            });
+        }
+
+        // 下方雙軌統計與雙數據柱狀圖
+        function updateStatistics() {
+            const scopeData = getFilteredData();
+            statTitle.textContent = currentClassFilter === 'all' ? "全校投票總排行(不顯示投票人，絕對匿名)" : `${currentClassFilter} 投票對比排行榜`;
+            statScopeBadge.textContent = currentClassFilter === 'all' ? "全校統計" : `${currentClassFilter} 排行`;
+            
+            const rankData = scopeData.map(s => {
+                return {
+                    id: s.id,
+                    name: s.name,
+                    classNo: s.classNo,
+                    classGroup: s.classGroup,
+                    bestScore: votesBest[s.id] || 0,
+                    diffScore: votesDifficult[s.id] || 0
+                };
+            });
+
+            // 以最棒遊戲票數為主排序，最難玩為輔
+            rankData.sort((a, b) => {
+                if (b.bestScore !== a.bestScore) return b.bestScore - a.bestScore;
+                return b.diffScore - a.diffScore;
+            });
+
+            statTableBody.innerHTML = '';
+            rankData.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition-colors";
+                tr.innerHTML = `
+                    <td class="py-3 px-4 font-bold text-slate-800">${item.classNo} ${item.name}</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 text-xs font-semibold rounded bg-slate-100 text-slate-500">${item.classGroup}</span></td>
+                    <td class="py-3 px-4 text-center font-black text-indigo-600">${item.bestScore} 票</td>
+                    <td class="py-3 px-4 text-center font-black text-orange-500">${item.diffScore} 票</td>
+                `;
+                statTableBody.appendChild(tr);
+            });
+
+            // 雙數據對比圖表
+            if (chartInstance) chartInstance.destroy();
+            const ctx = document.getElementById('voteChart').getContext('2d');
+            chartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: scopeData.map(s => s.name),
+                    datasets: [
+                        {
+                            label: '🏆 最佳遊戲票數',
+                            data: scopeData.map(s => votesBest[s.id] || 0),
+                            backgroundColor: 'rgba(99, 102, 241, 0.75)',
+                            borderColor: 'rgb(99, 102, 241)',
+                            borderWidth: 1.5,
+                            borderRadius: 6
+                        },
+                        {
+                            label: '🔥 最難玩票數',
+                            data: scopeData.map(s => votesDifficult[s.id] || 0),
+                            backgroundColor: 'rgba(249, 115, 22, 0.75)',
+                            borderColor: 'rgb(249, 115, 22)',
+                            borderWidth: 1.5,
+                            borderRadius: 6
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    plugins: {
+                        legend: { display: true, position: 'top' }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
